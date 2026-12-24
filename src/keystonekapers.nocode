@@ -1,0 +1,6 @@
+0x4000 0x8000 # espejo: los mismos 16 KB
+0x0000 0x0010 # AB, la direccion de INIT y ceros
+0x033D 0x08B9 # plantillas, formas, movimientos, fotogramas y planos
+0x09F3 0x09F5 # la marca contra las copias
+0x107A 0x108A # la rutina de cada tipo de objeto
+0x1C1D 0x4000 # graficos comprimidos, abecedario y sonidos

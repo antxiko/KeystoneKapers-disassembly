@@ -1,0 +1,1783 @@
+B 0x0010 ===== ARRANQUE =====
+B 0x0010 El cartucho ocupa la pagina 0 en lugar de la BIOS: 0x0010 (INIT), 0x0038 (interrupcion) y 0x0066 (NMI) son suyos.
+B 0x0010 Memoria (RAM):
+B 0x0010   E002 disparo, E003 direcciones (bit 0 arriba, 1 derecha, 2 abajo, 3 izquierda), E00C aviso de cuadro nuevo
+B 0x0010   E00D-E034 los cuatro canales de sonido, 10 bytes cada uno
+B 0x0010   E035 Kelly, E040 el ladron, E04B-E0CE los estorbos (4 plantas x 3), E0CF el ascensor: 11 bytes por objeto:
+B 0x0010        +0 tipo (bit 7: es de sprites)  +1 estado  +2/3 forma  +4 X  +5 Y  +6 postura  +7 movimiento
+B 0x0010        +8 primer sprite  +9 fotograma  +A paso del movimiento
+B 0x0010   E0E4-E163 copia de la tabla de sprites, que se vuelca en cada cuadro
+B 0x0010   E164 fase (1 a 4), E166 pantalla a la que va Kelly, E167 pantalla que se ve, E168 pantalla del ladron
+B 0x0010   E16A nivel (0 el primero), E171/E172/E173 planta del ladron, de Kelly y del ascensor
+B 0x0010   Plantas: 0 la baja, 1 la primera, 2 la segunda, 3 la azotea. Pantallas: 0 la de la izquierda, 7 la de la derecha
+B 0x0010   E178 espera del principio, E179 demostracion, E17F-E19E lo que hay en cada planta y pantalla
+B 0x0010   E19F-E1A7 la plantilla de cada clase, E1A8 vidas de reserva, E1A9 tiempo, E1AA-E1AC puntos (BCD)
+B 0x0010   E1AE marcador lleno, E1C2/E1C3 cuenta y estado del ascensor
+L 0x0010 init La BIOS salta aqui con el cartucho ya puesto en 0x0000
+L 0x0038 interrupcion Vector de la interrupcion del Z80 (modo 1)
+L 0x0066 nmi La NMI, que el MSX no usa
+L 0x0068 arranca Pone la pila, borra la RAM y pasa al titulo
+C 0x0068 la pila crece hacia abajo desde aqui; por encima quedan E20B-E218, del mando y la pausa
+C 0x006B se borra desde el objeto de Kelly...
+C 0x006E el primer byte a cero y ldir lo arrastra
+C 0x0073 0x0193 bytes...
+C 0x0077 ...y 0x100 mas: hasta E2C8, con la propia pila dentro
+C 0x007A FF: es el encendido, hay que ensenar el titulo
+L 0x007D prepara_vdp Calla el sonido, pone los registros del VDP, borra la pantalla y, si toca, ensena el titulo
+C 0x0080 la tabla de sonidos
+C 0x0083 0x1875 no usa ni la tabla ni este 6
+C 0x0085 los cuatro canales, parados
+C 0x0088 registro 0
+C 0x008A SCREEN 1: un color por cada ocho caracteres
+C 0x008F registro 1
+C 0x0091 pantalla apagada y sin interrupcion mientras se carga
+C 0x0096 registro 2
+C 0x0098 nombres en 0x1800
+C 0x009D registro 3
+C 0x009F colores en 0x2000
+C 0x00A4 registro 4
+C 0x00A6 dibujos de caracteres en 0x0000
+C 0x00AB registro 5
+C 0x00AD tabla de sprites en 0x1B00
+C 0x00B2 registro 6
+C 0x00B4 dibujos de sprite en 0x3800
+C 0x00B9 registro 7
+C 0x00BB borde transparente
+C 0x00C0 un 0xD0...
+C 0x00C3 ...en la Y del primer sprite: no sale ninguno
+C 0x00CC registro 7
+C 0x00CE letra blanca, borde negro
+C 0x00D3 blanco sobre negro
+C 0x00D5 los 32 colores
+C 0x00DE espacios
+C 0x00E0 toda la pantalla
+C 0x00E9 58 caracteres: del espacio a la Y
+C 0x00EC a partir del 0x20
+C 0x00EF el abecedario; la Z, en 0x30C8, se queda sin copiar
+C 0x00F5 la marca de por donde se ha entrado
+C 0x00F6 0 si se vuelve a empezar con RETURN
+C 0x00F8 solo al encender: el titulo
+C 0x00FC registro 0
+C 0x00FE sigue en SCREEN 1
+C 0x0103 registro 1
+C 0x0105 apaga la pantalla, con sprites de 16x16 y la interrupcion en marcha
+C 0x010A la tabla de sonidos
+C 0x010F calla los canales del titulo
+C 0x0112 saca la marca
+C 0x0113 monta la partida
+L 0x0116 vuelve_a_empezar RETURN en una demostracion: una partida nueva, sin titulo
+C 0x0116 se olvida de donde venia
+C 0x0119 0: sin titulo
+L 0x011F titulo Ensena el titulo 360 cuadros (seis segundos) con las bombillas del marco corriendo
+C 0x011F dibujos, letras y musica
+C 0x0122 registro 1
+C 0x0124 enciende la pantalla
+C 0x0129 0x90 en E000 y E001, que nadie lee
+C 0x0133 lee el mando, pero no hace nada con el: el titulo no se puede saltar
+C 0x0136 360 cuadros
+C 0x0139 en E0DC, de paso
+C 0x013C un cuadro
+C 0x0141 mueve las bombillas
+C 0x0147 uno menos
+C 0x014B hasta que llegue a cero
+L 0x0150 sirve_interrupcion Un aviso por cuadro: apaga la peticion del VDP y pone E00C a 1
+C 0x0151 lee el estado del VDP
+C 0x0154 cuadro nuevo
+C 0x015B vuelve al bucle, que espera en 0x08D1
+B 0x015E ===== EL BUCLE PRINCIPAL =====
+L 0x015E partida_nueva Borra la RAM del juego, carga los graficos y empieza
+C 0x015E de Kelly en adelante
+C 0x0163 el byte siguiente
+C 0x0166 0x0193 bytes: hasta E1C8
+C 0x016C graficos, marcador, ascensor y ladron
+L 0x016F empieza_intento Cada vida, cada nivel y cada demostracion entran por aqui
+C 0x016F se llega con saltos desde dentro de otras rutinas: la pila se tira
+C 0x0172 Kelly abajo a la derecha, el ladron en la primera planta y el botin repartido
+L 0x0175 cambia_de_pantalla Pinta la pantalla en la que acaba de entrar Kelly
+C 0x0179 la fase vuelve a empezar
+C 0x017C en demostracion?
+C 0x0181 no: la lleva el jugador
+C 0x0183 el estado de Kelly
+C 0x0186 bit 7: no hace caso del mando
+C 0x0188 bit 6: anda solo
+C 0x018A la firma del pie va cambiando
+C 0x018D no se cumple nunca: en demostracion el nivel va de 0 a 15
+C 0x0196 volveria a empezar
+L 0x0199 un_cuadro Un cuadro de juego; la fase dice a quien le toca ademas de a Kelly y a los estorbos
+C 0x019C un cuadro
+C 0x01A1 los estorbos y el botin
+C 0x01A4 Kelly
+C 0x01A7 la espera del principio
+C 0x01AA mientras no se toque nada durante dos segundos...
+C 0x01AE ...el tiempo, el ascensor y el ladron estan parados
+C 0x01B0 el tiempo
+C 0x01B3 el ascensor
+C 0x01B6 la pantalla que se ve
+C 0x01B9 y en la que esta Kelly
+C 0x01BD ha cambiado: hay que pintar otra
+C 0x01BF la fase
+C 0x01C2 en las fases 1 y 3...
+C 0x01C6 ...se mueve el ladron: a la mitad de ritmo que Kelly
+C 0x01CB en la fase 2...
+C 0x01CF ...el radar
+C 0x01D4 en la 4, mira si se quiere volver a empezar
+L 0x01DB siguiente_fase 1, 2, 3, 4 y otra vez 1
+C 0x01DF 4 pasa a 0
+L 0x01E4 descuenta_espera Los dos segundos de gracia del principio
+C 0x01E4 FF: esperando
+C 0x01EB cuadros que quedan
+C 0x01F2 han pasado los 120
+C 0x01F6 empieza el juego aunque no se haya tocado nada
+L 0x01FC mira_return En demostracion, RETURN empieza una partida
+C 0x01FC FF: demostracion
+C 0x0201 jugando no hace nada
+C 0x0203 la tecla
+C 0x0206 pulsada: partida nueva
+B 0x020A Nadie llega a este salto: detras de un `ret` y sin nada que lo nombre.
+C 0x020A sin uso
+L 0x020D alterna_firma Cada 128 vueltas cambia el pie: el rotulo de Activision o "Copr. 1983,1984"
+C 0x0210 la cuenta da la vuelta sola: 256
+C 0x0216 en 0, el rotulo
+C 0x0219 en 0x80...
+C 0x021D ...el copyright
+B 0x0221 ===== EL ASCENSOR =====
+B 0x0221 Cuatro estados (E1C3): 1 viajando (128 cuadros), 2 abriendo (6), 3 abierto (120), 4 cerrando (6).
+B 0x0221 Va de planta en planta: baja, primera, segunda, primera, baja... Nunca a la azotea.
+L 0x0221 mueve_ascensor Un cuadro del ascensor
+C 0x0225 los estados 2 y 4 son los de la puerta en marcha
+C 0x022A y se dibujan
+C 0x022D un cuadro menos en este estado
+C 0x0231 C = lo que queda
+C 0x0232 B = bit 0 abierto, bit 1 sube
+C 0x0235 a cada estado, su rutina
+C 0x0239 1: viajando
+C 0x023C 2: abriendo
+C 0x023F 3: abierto
+C 0x0242 4: cerrando
+L 0x0245 pinta_puerta Un cuadro si y otro no, la puerta a medio abrir
+C 0x0248 el que toca de verdad: la cuenta aun no se ha descontado
+C 0x024C solo se ve en la pantalla 3
+C 0x0253 dibuja y pasa de fotograma
+C 0x0258 en otra pantalla...
+C 0x025C ...solo pasa de fotograma
+L 0x0260 ascensor_viaja La Y sube o baja un punto cada cuatro cuadros: 32 en total, una planta
+C 0x0265 sentido
+C 0x0269 sube
+C 0x026E baja
+C 0x0272 faltan 40 cuadros para llegar
+C 0x0276 solo si se ve
+C 0x027D y si se juega
+C 0x0283 sonido 15: la campanilla
+C 0x028B ha llegado
+C 0x028E seis cuadros
+C 0x0290 a abrir
+C 0x0295 postura 0: los fotogramas de abrir
+C 0x0299 desde el primer fotograma
+L 0x029F ascensor_abre Seis cuadros abriendose
+C 0x02A0 a falta de dos cuadros sale Kelly
+C 0x02A8 va dentro?
+C 0x02AD ya vuelve a hacer caso del mando
+C 0x02B1 y se le vuelve a ver
+C 0x02B8 120 cuadros abierto
+C 0x02BA estado 3
+C 0x02BF bit 0: se puede entrar
+C 0x02C3 fotograma 2: la puerta abierta
+L 0x02C9 ascensor_abierto 120 cuadros esperando
+C 0x02CD seis cuadros
+C 0x02CF a cerrar
+C 0x02D4 ya no se puede entrar
+C 0x02D8 postura 1: los fotogramas de cerrar
+L 0x02E2 ascensor_cierra Seis cuadros cerrandose, y elige a que planta va
+C 0x02E3 estas dos lineas no cambian nada: con 5 tampoco se cumple lo de abajo
+C 0x02E8 a falta de dos cuadros desaparece Kelly
+C 0x02F1 si va dentro
+C 0x02F6 bit 7: no puede salir hasta que se abra
+C 0x02FA esconde sus sprites
+C 0x0301 128 cuadros de viaje
+C 0x0303 estado 1
+C 0x0308 cerrado
+C 0x030A la planta en la que esta
+C 0x030D en la primera sigue como iba
+C 0x0312 en la baja y en la segunda, da la vuelta
+C 0x0315 hacia arriba o hacia abajo
+C 0x031D guarda el sentido
+C 0x0324 Kelly va dentro?
+C 0x032A cambia de planta con el
+C 0x032D 32 puntos hacia arriba
+C 0x0333 o hacia abajo
+B 0x08B9 ===== ESPERAR UN CUADRO =====
+L 0x08B9 espera_cuadros B cuadros: en cada uno suena la musica, se lee el mando y se vuelcan los sprites
+C 0x08B9 IX e IY son de quien llama
+C 0x08BD cuantos quedan
+C 0x08BE un `ret` suelto
+C 0x08C1 la musica y los efectos
+C 0x08C4 el mando y el teclado
+C 0x08C7 ESC (pausa) y STOP (reiniciar)
+C 0x08CA registro 7
+C 0x08CC borde negro; se escribe antes y despues de esperar, siempre con el mismo valor
+C 0x08D1 abre las interrupciones
+C 0x08D2 el aviso que pone 0x0154
+C 0x08D5 espera
+C 0x08D9 borra el aviso
+C 0x08E3 los 32 sprites
+C 0x08E6 a su tabla
+C 0x08E9 desde la copia en RAM
+C 0x08F0 otro cuadro
+B 0x08F7 ===== CAMBIAR DE PANTALLA =====
+L 0x08F7 pinta_pantalla La pantalla nueva entera: edificio, estorbos, ascensor y radar; y coloca al ladron si esta en ella
+C 0x08F7 del ladron en adelante
+C 0x08FB trece objetos: el ladron y los doce estorbos
+C 0x08FE solo los de sprites
+C 0x0902 los esconde
+C 0x0905 al siguiente
+C 0x090D Y = E0: debajo de la pantalla
+C 0x090F los cuatro ultimos sprites
+C 0x0912 el 28 en adelante, que rematan el suelo junto a las escaleras
+C 0x0918 los estorbos de esta pantalla
+C 0x091B las filas 0 y 1 son del marcador: el edificio empieza en la 2
+C 0x0921 y se descomprime
+C 0x0924 ya es la pantalla que se ve
+C 0x092A el radar
+C 0x0930 en la del ascensor
+C 0x0934 si no va viajando
+C 0x093F dibuja la puerta
+C 0x0942 y no pasa de fotograma: C era el que habia
+C 0x0945 trampa contra las copias en RAM: solo en la pantalla 4
+C 0x094C 0x09F3 vale 4A en el cartucho; en RAM, 0x0AD1 lo ha puesto a cero
+C 0x0951 es el cartucho: sigue
+C 0x0953 R, el contador de refresco: un numero cualquiera
+C 0x0959 en una copia, salta a una direccion al azar
+C 0x095A en la pantalla 0, dos escaleras mecanicas
+C 0x0960 dos sprites completan el borde del suelo al que suben
+C 0x0971 en la 7, una sola
+C 0x097C ha entrado en la pantalla del ladron?
+C 0x0987 solo en las de los extremos
+C 0x098F la planta de Kelly
+C 0x0992 en la azotea, nada
+C 0x0999 hacia donde mira, contra la planta
+C 0x099C solo si va hacia el final por el que se sube
+C 0x09A3 la planta del ladron
+C 0x09AA estan en la misma planta
+C 0x09AC la X con la que entra Kelly, 0F o F1
+C 0x09AF la contraria
+C 0x09B1 a la mitad: F8 o 07, pegado al otro borde
+C 0x09B3 el ladron aparece alli
+C 0x09B6 y cambia de planta en el acto
+C 0x09B9 si ahora esta justo en la de encima...
+C 0x09C3 su X
+C 0x09C6 medida desde el lado de la escalera
+C 0x09CC ya le saca media pantalla?
+C 0x09D0 si no, se la dan: X = 80
+L 0x09D5 descomprime_pantalla El edificio: 17 filas de 32 caracteres
+C 0x09D5 la pantalla de Kelly
+C 0x09DB cuatro bytes por pantalla
+C 0x09E1 donde empieza
+C 0x09E5 cuanto ocupa
+C 0x09E9 destino, la fila 2
+B 0x09F5 ===== PREPARAR LA PARTIDA =====
+L 0x09F5 carga_partida Dibujos, colores, sprites, marcador y ascensor
+C 0x09F7 borde negro
+C 0x09FC dibujos de los primeros caracteres
+C 0x0A09 y del 3F en adelante
+C 0x0A16 los 32 colores
+C 0x0A22 la pantalla entera, con el radar y el pie, que ya no se tocan
+C 0x0A2F Y = E0
+C 0x0A34 todos los sprites, escondidos
+C 0x0A3A cuatro sprites: las rayas de color del rotulo de Activision
+C 0x0A3D los sprites 20 a 23
+C 0x0A45 los tres puntos del radar
+C 0x0A48 los sprites 24 a 26
+C 0x0A50 los dibujos comunes, detras de los de Kelly mirando a la izquierda
+C 0x0A5D Kelly mirando a la izquierda
+C 0x0A6A registro 6
+C 0x0A6C usa los de 0x3000 mientras tanto
+C 0x0A71 los comunes, otra vez, detras de los de Kelly mirando a la derecha
+C 0x0A7E Kelly mirando a la derecha
+C 0x0A8B vidas, puntos y tiempo
+C 0x0A8E registro 1
+C 0x0A90 enciende la pantalla
+C 0x0A95 0x9B y 0 en E000 y E001, que nadie lee
+C 0x0A9F 0x3000 en E1C7, que nadie lee
+C 0x0AA5 la semilla del azar es siempre la misma
+C 0x0AA7 el reparto del botin se repite en cada partida
+C 0x0AAA ningun estorbo
+C 0x0AAD plantilla 23: el ascensor
+C 0x0AB6 empieza abierto
+C 0x0ABB en la primera planta
+C 0x0AC0 120 cuadros
+C 0x0AC5 empieza esperando
+C 0x0ACA juega el jugador
+C 0x0ACF primera marca contra las copias: un 0 en 0x09F3...
+C 0x0AD4 ...y otro en 0x0AE2, encima del programa
+C 0x0AD9 en el cartucho sigue habiendo un 21
+C 0x0ADD es ROM: adelante
+C 0x0ADF es RAM: se queda aqui para siempre
+L 0x0AE2 sin_estorbos Las cuatro clases de estorbo, vacias; el botin y las escaleras, en su sitio
+C 0x0AE2 la clase 0 y las 1 a 4
+C 0x0AEB plantilla 2: nada
+C 0x0AF0 clase 5: plantilla 4, el maletin
+C 0x0AF3 clase 6: plantilla 3, la bolsa
+C 0x0AF6 clase 7: plantilla 5, la escalera que sube a la izquierda
+C 0x0AF9 clase 8: plantilla 6, la que sube a la derecha
+L 0x0AFC coloca_intento Coloca a todos y reparte el botin y el estorbo nuevo del nivel
+C 0x0B00 en demostracion
+C 0x0B02 a esperar
+C 0x0B07 120 cuadros
+C 0x0B0D numero de demostracion
+C 0x0B14 la siguiente demostracion
+C 0x0B1B ensenan los niveles en orden: el 2, el 3... el 16 y el 1
+C 0x0B20 y vuelta a empezar
+C 0x0B26 mas de 90 demostraciones (5A)
+C 0x0B2C registro 1
+C 0x0B2E apaga la pantalla
+C 0x0B33 un cuadro
+C 0x0B38 solo RETURN la despierta
+C 0x0B3B y si no, se queda asi
+C 0x0B3D tiempo a 50 y marcador
+C 0x0B40 plantilla 0
+C 0x0B43 Kelly
+C 0x0B49 sus tres sprites, desde el 16
+C 0x0B4E en la planta baja
+C 0x0B53 registro 6
+C 0x0B55 mirando a la izquierda
+C 0x0B5A plantilla 1
+C 0x0B5D el ladron
+C 0x0B63 sus cuatro sprites, desde el 0: por delante de todos
+C 0x0B68 en la primera planta
+C 0x0B6D Kelly, en la ultima pantalla
+C 0x0B72 el ladron, en la del ascensor
+C 0x0B77 el plano de los estorbos
+C 0x0B7A a RAM, que el botin lo cambia
+C 0x0B86 un premio por planta
+C 0x0B88 un numero al azar
+C 0x0B8C de 0 a 7
+C 0x0B8E ni la 0
+C 0x0B90 ni la del ascensor
+C 0x0B94 ni la 7
+C 0x0B9E la pantalla que ha salido
+C 0x0B9F una planta si y otra no
+C 0x0BA3 bolsa en la primera y en la azotea
+C 0x0BA7 maletin en la baja y en la segunda
+C 0x0BA9 la planta siguiente
+C 0x0BB0 el nivel
+C 0x0BB5 del 17 en adelante todo se queda como en el 16
+C 0x0BBA que plantilla se estrena
+C 0x0BBF cada nivel cambia una de las cuatro clases
+C 0x0BC4 la clase 1 en el nivel 1, la 2 en el 2...
+C 0x0BC9 las otras tres se quedan como estaban
+L 0x0BCB azar Registro de 8 bits con realimentacion: 217 numeros y se repite
+C 0x0BCF por ocho
+C 0x0BD5 mezclado con el mismo
+C 0x0BD6 el bit de arriba, al acarreo
+C 0x0BD8 entra por abajo
+L 0x0BDC coloca_estorbos Los estorbos de la pantalla en la que entra Kelly, planta por planta
+C 0x0BDF la columna del plano
+C 0x0BE9 Kelly
+C 0x0BED el primer hueco para estorbos
+C 0x0BF3 planta baja
+C 0x0BF6 la clase que toca aqui
+C 0x0BF8 las escaleras siempre estan
+C 0x0C00 el ladron, en esta pantalla?
+C 0x0C0A en esta planta?
+C 0x0C14 y Kelly tambien?
+C 0x0C1E entonces no hay estorbo ni botin: queda el camino libre entre los dos
+C 0x0C22 la plantilla de esa clase en este nivel
+C 0x0C29 guardada
+C 0x0C2D tres objetos por planta
+C 0x0C37 lo crea
+C 0x0C3D dos sprites por planta
+C 0x0C46 su primer sprite
+C 0x0C49 cuatro por planta
+C 0x0C4D menos cuanto mas arriba
+C 0x0C4E por ocho puntos: 32 por planta
+C 0x0C54 la altura de la planta baja
+C 0x0C5C el tipo, sin el bit de los sprites
+C 0x0C61 la radio
+C 0x0C65 en la azotea
+C 0x0C6C es de otro color: postura 1
+C 0x0C72 maletines, bolsas, escaleras y ascensor no se mueven
+C 0x0C76 hacia donde mira Kelly
+C 0x0C7C mira a la izquierda: el estorbo va hacia la derecha
+C 0x0C80 y es el otro dibujo
+C 0x0C87 y sale del lado contrario: siempre de frente
+C 0x0C8F bit 4: detras viene otro
+C 0x0C95 no: los que quedan, vacios
+C 0x0C99 si: la plantilla siguiente
+C 0x0C9A al hueco siguiente
+C 0x0CA2 la planta de arriba, en el plano
+C 0x0CB3 las cuatro
+C 0x0CB8 cuadros hasta el primer cambio de las pelotas
+B 0x0CBE ===== KELLY =====
+B 0x0CBE Estado (E036): bit 0 mira a la derecha, 1 anda, 2 salta, 3 escalera mecanica, 4 agachado, 5 dentro del ascensor,
+B 0x0CBE 6 demostracion, 7 no hace caso del mando. Los bits 0 a 2 son tambien el numero de movimiento.
+L 0x0CBE mueve_kelly Un cuadro de Kelly
+C 0x0CC5 saltando, en la escalera o viajando en el ascensor
+C 0x0CCA D = estado nuevo, de momento solo hacia donde mira
+C 0x0CCD el mando
+C 0x0CD0 abajo?
+C 0x0CD4 se acaba la espera del principio
+C 0x0CD9 dentro del ascensor?
+C 0x0CDF sale
+C 0x0CE2 dos puntos mas abajo, delante de la puerta
+C 0x0CEA ya estaba agachado?
+C 0x0CF0 quieto
+C 0x0CF3 bit 4: agachado
+C 0x0CFA postura 10
+C 0x0CFD la forma mas estrecha
+C 0x0D03 dos puntos hacia abajo: por ellos no le da la avioneta
+C 0x0D0C desde el primer paso
+C 0x0D12 lo dibuja
+B 0x0D16 Nadie llega a este salto: detras de un `ret` y sin nada que lo nombre.
+C 0x0D16 sin uso
+C 0x0D18 la postura
+C 0x0D1B estaba agachado?
+C 0x0D1F se levanta
+C 0x0D27 postura de pie
+C 0x0D2D la forma de siempre
+C 0x0D36 los dos puntos, otra vez
+C 0x0D3E en el ascensor solo sirve abajo
+C 0x0D43 solo arriba, sin diagonal
+C 0x0D4A se acaba la espera
+C 0x0D4F en la pantalla del ascensor
+C 0x0D56 abierto?
+C 0x0D5D el ascensor
+C 0x0D61 lo que miden los dos
+C 0x0D64 se tocan?
+C 0x0D6A quieto
+C 0x0D76 bit 5: dentro
+C 0x0D7B dos puntos mas arriba
+C 0x0D83 un paso
+C 0x0D86 y lo dibuja
+C 0x0D8A derecha o izquierda
+C 0x0D8D disparo del primer mando o espacio
+C 0x0D91 E005 siempre vale 0: nadie lo escribe
+C 0x0D97 se acaba la espera
+C 0x0D9C ya estaba pulsado?
+C 0x0DA3 a su aire hasta caer
+C 0x0DA5 bit 2: salta
+C 0x0DA7 no vuelve a saltar hasta que se suelte
+C 0x0DAA suelto
+C 0x0DAF cambia algo?
+C 0x0DB5 estado nuevo
+C 0x0DB9 desde el primer paso
+C 0x0DBC y el primer fotograma
+C 0x0DBF el borde de la pantalla
+C 0x0DC2 un paso
+C 0x0DC5 lo dibuja
+C 0x0DCB en el cuadro en que salta
+C 0x0DCF sonido 13: el salto
+C 0x0DD7 los pasos
+L 0x0DDB cambia_estado Pone el estado D; si cambia de lado, cambia tambien de juego de dibujos
+C 0x0DDB lo que ha cambiado (A traia el estado viejo)
+C 0x0DDC de lado?
+C 0x0DE0 hacia donde
+C 0x0DE7 izquierda: dibujos en 0x3800
+C 0x0DEB derecha: en 0x3000
+C 0x0DED registro 6: cambia los de todos a la vez; los demas estan repetidos en los dos sitios
+C 0x0DF9 movimiento 0 a 7
+C 0x0DFE la postura, sin el lado
+L 0x0E04 kelly_a_su_aire Saltando, subiendo la escalera, en el ascensor o en demostracion
+C 0x0E05 en el ascensor lo mueve 0x031D
+C 0x0E08 salta?
+C 0x0E0F en los cuatro primeros pasos...
+C 0x0E14 ...aun se puede elegir hacia donde
+C 0x0E1E escalera?
+C 0x0E22 una vez cada cuatro cuadros
+C 0x0E2C demostracion?
+C 0x0E30 la planta
+C 0x0E33 impar: a la derecha; par: a la izquierda
+C 0x0E3A andando
+C 0x0E45 0x188B usa IX
+C 0x0E47 los pasos, que en demostracion no suenan
+C 0x0E4C el borde de la pantalla
+C 0x0E4F un paso
+C 0x0E52 lo dibuja
+C 0x0E55 ha acabado el movimiento?
+C 0x0E5B de pie, mirando a donde miraba
+C 0x0E63 quieto
+C 0x0E68 postura de pie
+L 0x0E6C borde_de_pantalla Al llegar a un lado, la pantalla siguiente; en los extremos del edificio, se para
+C 0x0E6F X >= F3
+C 0x0E74 X < 0E
+C 0x0E7D la ultima
+C 0x0E82 la de la derecha
+C 0x0E85 y aparece por la izquierda
+C 0x0E8A si iba hacia fuera
+C 0x0E8F se queda sin andar
+C 0x0E94 la primera
+C 0x0E9B la de la izquierda
+C 0x0E9E y aparece por la derecha
+C 0x0EA3 si iba hacia fuera
+C 0x0EA8 se queda sin andar
+L 0x0EAD lee_lados Pone en D andar y el lado, si se pulsa izquierda o derecha
+C 0x0EB0 izquierda
+C 0x0EB4 anda
+C 0x0EB6 mirando a la izquierda
+C 0x0EB8 se acaba la espera
+C 0x0EC2 derecha
+C 0x0EC6 anda
+C 0x0EC8 mirando a la derecha
+L 0x0ED0 suenan_pasos Un golpe en los fotogramas 0 y 8 de los 16 del paso
+C 0x0ED0 si anda
+C 0x0ED4 y se juega
+C 0x0EDA el fotograma
+C 0x0EE1 sonido 2: un pie
+C 0x0EE9 a mitad del paso
+C 0x0EED sonido 3: el otro
+B 0x0EF4 ===== EL LADRON =====
+L 0x0EF4 mueve_ladron Se le llama en las fases 1 y 3: dos puntos cada dos cuadros, la mitad que Kelly
+C 0x0EF8 Kelly
+C 0x0EFC en la escalera? Nadie le pone ese bit: el ladron cambia de planta de golpe
+C 0x0F07 en una fase de cada cuatro
+C 0x0F20 hacia donde huye
+C 0x0F23 los bordes
+C 0x0F26 un paso
+C 0x0F29 esta en la pantalla que se ve?
+C 0x0F33 lo dibuja
+C 0x0F39 lo toca Kelly?
+C 0x0F3C atrapado
+L 0x0F40 decide_huida Hacia donde corre: lejos de Kelly si estan en la misma planta; si no, a la escalera que lo aleja de el
+C 0x0F43 Kelly, en la escalera?
+C 0x0F4C aun cuenta como en la de abajo
+C 0x0F4D acarreo si Kelly esta por debajo
+C 0x0F50 en la misma planta: cuentan las pantallas
+C 0x0F5A y en la misma pantalla, la X
+C 0x0F62 plantas impares: a la derecha se sube
+C 0x0F66 en las pares, a la izquierda
+C 0x0F67 su estado
+C 0x0F6C a la derecha
+C 0x0F70 a la izquierda
+C 0x0F75 postura y movimiento, el mismo numero
+L 0x0F7C borde_del_ladron Al salir por un lado cambia de pantalla
+C 0x0F7F X >= F0
+C 0x0F88 X < 10
+C 0x0F92 si ya no se ve, fuera sus sprites
+L 0x0FA0 ladron_a_la_derecha La pantalla siguiente o, en la 7, el cambio de planta
+C 0x0FA0 solo si va hacia alli
+C 0x0FA5 su pantalla
+C 0x0FAB la siguiente
+C 0x0FB4 final del edificio por la derecha
+C 0x0FB8 en la planta baja no hay salida
+C 0x0FBE se para
+C 0x0FC7 en la azotea: se escapa y cuesta una vida
+C 0x0FCC de la primera...
+C 0x0FD0 ...sube a la segunda
+C 0x0FD1 32 puntos mas arriba
+C 0x0FD5 y de la segunda baja a la primera
+C 0x0FE1 y vuelve hacia la izquierda
+L 0x0FED ladron_a_la_izquierda La pantalla anterior o, en la 0, el cambio de planta
+C 0x0FED solo si va hacia alli
+C 0x0FF5 pantalla 0?
+C 0x0FF9 la anterior
+C 0x1000 final del edificio por la izquierda
+C 0x1003 plantas impares
+C 0x1007 baja una
+C 0x100C de la baja y de la segunda, sube una
+C 0x1018 y vuelve hacia la derecha
+B 0x1024 ===== LOS ESTORBOS Y EL BOTIN =====
+L 0x1024 mueve_estorbos Los doce huecos: tres por planta. Cada tipo tiene su rutina en 0x107A
+C 0x1024 cuenta de las pelotas
+C 0x102B Kelly
+C 0x102F el primer hueco
+C 0x1035 planta baja
+C 0x1038 el grupo de esta planta, para borrarlo entero
+C 0x103C tres
+C 0x1043 el tipo
+C 0x1048 hueco vacio
+C 0x104A del 2 en adelante
+C 0x1052 dos bytes por tipo
+C 0x1057 HL = la rutina
+C 0x1058 a ella; todas vuelven por 0x1059
+L 0x1059 siguiente_estorbo Las rutinas de 0x107A acaban aqui
+C 0x105D 11 bytes por objeto
+C 0x106C las cuatro plantas
+C 0x1070 la cuenta de las pelotas...
+C 0x1077 ...20 cuadros mas
+L 0x108A obj_botin Tipos 6 y 7, la bolsa y el maletin: 50 puntos
+C 0x108A lo dibuja
+C 0x108D en demostracion no se coge nada
+C 0x1095 lo que miden los dos
+C 0x1098 lo toca Kelly?
+C 0x109E esconde su sprite
+C 0x10A1 hueco vacio
+C 0x10A8 la planta por ocho
+C 0x10B1 mas la pantalla
+C 0x10B5 el plano original
+C 0x10B9 el estorbo que tapaba el botin
+C 0x10BA vuelve a su sitio la proxima vez que se entre
+C 0x10BF 50 puntos
+C 0x10C5 sonido 4
+C 0x10CB sonido 5
+L 0x10D4 obj_radio Tipo 3, la radio: esta quieta y hecha de caracteres
+C 0x10D4 cada una en un cuadro distinto de cada cuatro
+C 0x10D9 le toca a este hueco?
+C 0x10DC la dibuja
+L 0x10E1 obj_pelota Tipo 2, la pelota: sube deprisa, sube despacio, baja despacio, baja deprisa
+C 0x10E1 cada 20 cuadros
+C 0x10E7 el movimiento...
+C 0x10EB ...en grupos de ocho
+C 0x10EF dos mas adelante, sin tocar el lado
+C 0x10F1 vuelta al primero
+C 0x10F7 desde el primer paso
+L 0x10FB obj_carrito Tipo 4, el carrito, y el resto de lo de la pelota
+C 0x10FB un paso
+C 0x10FE lo dibuja
+C 0x1101 a medio salir por un lado?
+C 0x1104 no se ve: no pega
+C 0x1107 en demostracion no pega
+C 0x110F lo que miden
+C 0x1112 le da a Kelly?
+C 0x1118 sonido 6: el golpe
+C 0x111E se esta cobrando el golpe
+C 0x1123 9 segundos menos, contados a toda prisa
+C 0x1126 ya
+C 0x112B se lleva los estorbos de esa planta
+L 0x1131 obj_avioneta Tipo 5: si le da a Kelly, cuesta una vida
+C 0x1131 un paso
+C 0x1134 la dibuja
+C 0x1137 en demostracion no pega
+C 0x113F lo que miden
+C 0x1142 le da a Kelly?
+C 0x1148 una vida
+L 0x114B obj_escalera Tipos 8 y 9, las escaleras mecanicas: solo suben
+C 0x114B IX vuelve a hacer falta abajo
+C 0x114D C = planta de Kelly
+C 0x1151 E = la pantalla
+C 0x1155 se ha subido?
+C 0x1158 C trae la planta nueva
+C 0x115F ya cuenta como en la de arriba
+C 0x1160 88 pasa a 08 y 89 a 09: los movimientos de subir
+C 0x1165 postura de pie
+C 0x1169 IX = Kelly
+C 0x116D lo dibuja
+C 0x1172 una fase de cada cuatro
+C 0x1179 los peldanos avanzan
+L 0x117F quita_estorbos Vacia los tres huecos de la planta en la que ha pasado algo
+C 0x117F el grupo
+C 0x1186 radios?
+C 0x118A borra sus caracteres
+C 0x118F esconde el primero
+C 0x1192 y el segundo
+C 0x119F los tres, vacios
+B 0x11A9 ===== ATRAPAR AL LADRON, PERDER UNA VIDA, ACABAR =====
+L 0x11A9 atrapado Musica, puntos por el tiempo que queda y al nivel siguiente
+C 0x11A9 el tiempo deja de parpadear
+C 0x11AC en demostracion no suena
+C 0x11B2 sonido 10
+C 0x11B8 sonido 11
+C 0x11BE sonido 12
+C 0x11C4 200 cuadros con todo quieto
+C 0x11CF el nivel
+C 0x11D2 uno mas; nada lo frena: despues del 256 vuelve el primero
+C 0x11D3 100 por segundo (BCD)
+C 0x11D7 niveles 1 a 8
+C 0x11DB niveles 9 a 16: 200
+C 0x11E0 del 17 en adelante: 300
+C 0x11E1 los cuenta uno a uno
+C 0x11E4 el nivel siguiente
+L 0x11E7 pierde_vida El tiempo se acaba, la avioneta le da, el ladron se escapa o el marcador se llena
+C 0x11E7 si venia de cobrar un golpe
+C 0x11EE quita el estorbo que lo dio
+C 0x11F6 el tiempo deja de parpadear
+C 0x11F9 marcador lleno?
+C 0x11FF sonido 7
+C 0x1205 sonido 8
+C 0x120B sonido 9
+C 0x1213 pinta el 999999
+C 0x1216 con la musica de atrapar: sonido 10
+C 0x121C sonido 11
+C 0x1222 sonido 12
+C 0x1228 200 cuadros
+C 0x1236 con el marcador lleno se acaba aunque queden vidas
+C 0x123D las de reserva
+C 0x1241 queda alguna: otro intento, mismo nivel
+C 0x1244 no hay menos de cero
+L 0x1246 fin_de_partida 1.800 cuadros con la pantalla quieta y luego demostraciones
+C 0x1248 FF: demostracion
+C 0x124B 30 segundos
+C 0x1251 un cuadro
+C 0x1256 marca la fase, aunque aqui no se mira
+C 0x1259 RETURN empieza otra
+C 0x125C la firma va cambiando
+C 0x1262 uno menos
+C 0x126A y ahora anda solo
+B 0x126D ===== EL RADAR =====
+L 0x126D pinta_radar Tres puntos: Kelly (negro), el ladron (blanco) y el ascensor (magenta)
+C 0x126D el sprite 24
+C 0x1273 Kelly va en el ascensor...
+C 0x1277 ...y con la puerta cerrada?
+C 0x127B entonces no sale
+C 0x1280 su X
+C 0x1283 el centro
+C 0x1286 su pantalla
+C 0x128D 10 puntos mas arriba
+C 0x1292 el ladron
+C 0x129F el sprite 25
+C 0x12A5 el ascensor: X fija
+C 0x12A7 pantalla 3
+C 0x12A9 su Y, que cambia mientras viaja
+C 0x12AE el sprite 26
+L 0x12B5 punto_del_radar De pantalla L, X H e Y A al sitio en el plano: 15 puntos por pantalla, 5 por planta
+C 0x12B5 a la altura del suelo
+C 0x12B6 entre 4
+C 0x12BB por 5
+C 0x12BE entre 8: 32 puntos son 5
+C 0x12C4 la linea de arriba del radar
+C 0x12C6 Y del sprite
+C 0x12C9 la X entre 16
+C 0x12D3 la pantalla
+C 0x12D8 por 15
+C 0x12DA el margen izquierdo
+C 0x12DC que no se salga
+C 0x12E2 X del sprite
+B 0x12E4 ===== SUBIRSE A LA ESCALERA =====
+L 0x12E4 sube_escalera Mira si Kelly ha pisado la rampa y, si es asi, lo pone en el peldano que toca
+C 0x12E4 la planta de esta escalera
+C 0x12E7 es la de Kelly?
+C 0x12EB ya va subiendo?
+C 0x12F3 la forma de Kelly
+C 0x12F9 su medio ancho
+C 0x12FD distancia al pie de la escalera
+C 0x1303 en la pantalla 0 sube hacia la izquierda
+C 0x1307 distancia al reves
+C 0x130A mas el medio ancho
+C 0x130D no ha llegado
+C 0x1311 en la 7, hacia la derecha
+C 0x1315 no ha llegado
+C 0x131A mas el medio ancho
+C 0x131B la rampa sube uno por cada dos
+C 0x131D lo que tendria que haber subido
+C 0x1320 altura del pie de la escalera
+C 0x1326 los pies de Kelly
+C 0x1328 lo que esta levantado
+C 0x132F por encima de la rampa: aun no la pisa
+C 0x1332 justo encima tampoco
+C 0x1337 los peldanos miden tres: segun el fotograma
+C 0x133D resto entre 0 y 3
+C 0x1348 lo que esta levantado...
+C 0x134B ...bajado al peldano justo
+C 0x134F y ese es el paso por el que empieza la subida
+C 0x1354 Y del peldano
+C 0x135D la altura
+C 0x1360 por dos: la distancia
+C 0x1362 y cuatro mas
+C 0x1366 hacia que lado
+C 0x136A la izquierda
+C 0x136F X del peldano
+C 0x1375 88: en la escalera y sin mando, hacia la izquierda
+C 0x137A en la pantalla 7
+C 0x137C 89: hacia la derecha
+C 0x1384 una planta mas
+B 0x1386 ===== MOVER Y DIBUJAR UN OBJETO =====
+L 0x1386 da_un_paso Suma a X e Y el paso que toca del movimiento (IX+7)
+C 0x1386 la lista de pasos
+C 0x1389 cuantos tiene
+C 0x138A ninguno: quieto
+C 0x138E por cual va
+C 0x1393 dos bytes por paso
+C 0x1396 lo que se mueve de lado
+C 0x139E y de alto
+C 0x13A5 el siguiente
+C 0x13A9 era el ultimo?
+C 0x13AD vuelta al primero
+L 0x13B2 lista_de_pasos HL = la lista del movimiento (IX+7)
+C 0x13B8 tabla de 32 direcciones
+L 0x13C2 dibuja_objeto Pinta el fotograma que toca y prepara el siguiente
+C 0x13C2 los fotogramas de esta postura
+C 0x13C7 sin fotogramas: nada que pintar
+C 0x13CB por cual va
+C 0x13D1 tantas piezas por fotograma
+C 0x13D5 sprites o caracteres?
+C 0x13DB sprites
+C 0x13E0 caracteres
+L 0x13E4 siguiente_fotograma HL apunta a cuantos hay
+C 0x13E9 era el ultimo?
+C 0x13EC al primero
+L 0x13F1 busca_postura HL = los fotogramas de la postura (IX+6); BC = piezas por fotograma
+C 0x13F1 la forma
+C 0x13F9 cuantas piezas
+C 0x13FD el tipo
+C 0x1402 una lista por tipo
+C 0x140B la postura
+C 0x140E es esta?
+C 0x1411 cuantos fotogramas tiene la que hay que saltarse
+C 0x1413 los salta
+L 0x1419 dibuja_sprites Coloca las piezas en la copia de la tabla de sprites
+C 0x1419 DE = los numeros de dibujo
+C 0x1420 cuantas piezas
+C 0x1422 medio ancho, para 0x148E
+C 0x1429 su primer sprite
+C 0x142C cuatro bytes por sprite
+C 0x1432 la copia de la tabla
+C 0x143E la X
+C 0x1441 pegado al borde izquierdo?
+C 0x1445 32 puntos mas...
+C 0x1447 ...y el bit que los resta: asi asoma por la izquierda
+C 0x144B lejos del borde
+C 0x144E mas lo que se desplaza la pieza
+C 0x1453 carritos y pelotas, a medias en el borde?
+C 0x1458 no se ven
+C 0x145C la Y
+C 0x145F mas lo de la pieza
+C 0x1463 el dibujo
+C 0x1468 el color
+C 0x1469 con el bit de los 32 puntos
+C 0x146F los cuatro bytes, juntos
+C 0x1476 a su sprite
+C 0x147D el siguiente
+L 0x148E asoma_por_el_borde Acarreo si una pelota o un carrito no cabe entero en la pantalla
+C 0x148E solo la pelota
+C 0x1495 y el carrito
+C 0x1499 los demas nunca
+C 0x149B el medio ancho
+C 0x149F F6 menos eso, por la derecha
+C 0x14A7 7 mas eso, por la izquierda
+C 0x14AF cabe
+C 0x14B1 no cabe: ni se ve ni pega
+L 0x14B3 dibuja_caracteres Escribe las piezas en la tabla de nombres, una a una
+C 0x14B5 DE = los caracteres
+C 0x14BC cuantos
+C 0x14C1 la casilla de su X y su Y
+C 0x14CB donde va este, contando desde ella
+C 0x14D2 su direccion
+C 0x14D8 de paso por E20F
+C 0x14E0 un byte
+L 0x14EF casilla HL = casilla de la tabla de nombres en la que cae (IX+4, IX+5)
+C 0x14F2 la fila por ocho...
+C 0x14F7 ...por 32
+C 0x14FC la X entre ocho
+C 0x1505 principio de la tabla
+L 0x150A crea_objeto Copia la plantilla BC en DE y pone a cero fotograma y paso
+C 0x150B las 24 plantillas
+C 0x1515 ocho bytes
+C 0x151A HL = la casilla 8
+C 0x151B se salta el numero de sprite
+C 0x151C fotograma 0
+C 0x151F paso 0
+B 0x1522 ===== CHOQUES =====
+L 0x1522 se_tocan Sin acarreo si IX e IY se tocan; E y C, la suma de sus medios anchos y altos
+C 0x1522 Kelly, dentro del ascensor?
+C 0x1527 entonces no le toca nada
+C 0x1529 primero en altura
+C 0x1530 el otro esta mas abajo
+C 0x1538 o mas arriba
+C 0x1539 y ahora de lado
+C 0x153F si la suma se sale por la derecha, esta parte no se mira
+C 0x1548 el otro esta mas a la derecha
+C 0x1549 lo mismo con los papeles cambiados
+C 0x1558 o mas a la izquierda
+C 0x1559 se tocan
+L 0x155B suma_medidas E y C = medio ancho y medio alto de IX mas los de IY
+C 0x155B la forma de IX
+C 0x1562 medio ancho
+C 0x1564 medio alto
+C 0x1565 la de IY
+C 0x156D suma de anchos
+C 0x1571 suma de altos
+L 0x1574 esconde_objeto Y = E0 en todos sus sprites
+C 0x157C no tiene forma: hueco vacio
+C 0x157D cuantas piezas
+C 0x157E su primer sprite
+C 0x1587 en la copia de la tabla
+C 0x158F debajo de la pantalla
+C 0x1596 solo la Y
+C 0x159C cuatro bytes mas alla
+L 0x15A8 borra_radios Repinta con fondo los tres sitios donde puede haber una radio
+C 0x15AB en la azotea
+C 0x15AF el fondo es el morado, caracter 5E
+C 0x15B3 y en las demas, el verde, 80
+C 0x15B5 planta por 128, desde arriba: cuatro filas
+C 0x15C0 la fila de la radio en la azotea
+C 0x15C4 dos filas
+C 0x15C7 tres radios
+C 0x15CB de dos caracteres
+C 0x15D3 a seis casillas una de otra
+C 0x15DA la fila de abajo
+B 0x15E2 ===== TIEMPO Y PUNTOS =====
+L 0x15E2 parpadea_tiempo En los ultimos diez segundos, el color del marcador corre
+C 0x15E5 10 o menos (BCD)
+C 0x15EA cada seis cuadros
+C 0x15F2 el color siguiente
+L 0x15F6 escribe_cifras B bytes BCD a caracteres, de HL hacia atras
+C 0x15F6 donde se preparan
+C 0x15F9 el caracter "0"
+C 0x15FB la cifra de la izquierda
+C 0x1607 la de la derecha
+C 0x160C el byte siguiente, mas bajo
+L 0x1611 quita_ceros Los ceros de la izquierda, en blanco
+C 0x1614 "0"
+C 0x1616 caracter vacio
+C 0x1618 la primera que no es cero
+L 0x161F un_segundo_menos Resta uno al tiempo
+C 0x161F hay que repintar el marcador
+C 0x1628 en decimal
+L 0x162C cobra_tiempo Lo que queda de tiempo, a BC puntos por segundo
+C 0x162C los puntos de cada uno
+C 0x1633 cada cuatro cuadros
+C 0x1638 uno menos
+C 0x163B en demostracion no puntua
+C 0x1645 los suma
+C 0x1648 sonido 15
+C 0x164E pinta el marcador
+C 0x1655 hasta que se acabe
+L 0x1658 suma_puntos BC en BCD: B cientos, C decenas y unidades
+C 0x1658 hay que repintar
+C 0x165D las dos cifras de abajo
+C 0x1664 las dos de en medio
+C 0x166A no ha pasado de 10.000
+C 0x166C las vidas de reserva
+C 0x1670 tres como mucho
+C 0x1674 una mas cada 10.000
+C 0x1675 el acarreo sigue hacia las dos de arriba
+C 0x167B cabe
+C 0x167C ha pasado de 999.999
+C 0x1681 se queda en 999999
+C 0x1688 y se acaba la partida, con la musica de atrapar
+L 0x168B cobra_golpe 9 segundos menos, uno cada cuatro cuadros
+C 0x168B nueve
+C 0x1690 lo que llevaba gastado el segundo en curso
+C 0x1696 segundos de cuatro cuadros
+C 0x169F un cuadro
+C 0x16A4 el reloj; el resto del juego no se mueve
+C 0x16A7 acaba de caer uno?
+C 0x16AE uno menos por cobrar
+C 0x16B7 otra vez de 120 cuadros
+C 0x16BD y el que estaba a medias, como estaba
+L 0x16C4 marcador_nuevo Tres vidas de reserva y cero puntos
+C 0x16C6 el marcador no esta lleno
+C 0x16C9 tres
+C 0x16CE los tres bytes de los puntos
+L 0x16D7 tiempo_nuevo 50 segundos
+C 0x16D7 hay que repintar
+C 0x16DC 50 (BCD)
+C 0x16E1 cada uno dura 120 cuadros: dos segundos de reloj
+C 0x16EA el parpadeo, cada seis cuadros
+C 0x16EF los colores de siempre
+L 0x16F6 corre_el_tiempo Un cuadro del reloj
+C 0x16F6 cuadros que le quedan al segundo
+C 0x16FE aun no
+C 0x1701 otra vez entero
+C 0x1707 uno menos
+C 0x170A parpadea si queda poco
+C 0x170D lo pinta si ha cambiado
+C 0x1714 a cero: una vida
+L 0x1718 pinta_marcador Vidas, tiempo y puntos, solo si algo ha cambiado
+C 0x171C hay algo nuevo?
+C 0x1720 ya no
+C 0x1722 tres huecos
+C 0x172D los tres sitios de los sombreros
+C 0x1730 fila 0, columna 4
+C 0x173D no queda ninguna
+C 0x1740 tantos sombreros como vidas de reserva
+C 0x174E encima de los huecos
+C 0x1757 un byte
+C 0x1759 el tiempo
+C 0x175F el cero de la izquierda no se pinta
+C 0x1767 fila 0, columna 15
+C 0x1770 tres bytes
+C 0x1772 los puntos, desde las cifras altas
+C 0x1778 lleno: se ven las seis cifras
+C 0x177E cinco ceros de la izquierda como mucho
+C 0x1786 fila 0, columna 22
+L 0x1790 color_normal El marcador, gris sobre negro
+C 0x1790 E1: tinta 14, fondo 1
+L 0x1795 cambia_color Escribe el color del marcador y deja preparado el siguiente
+C 0x1798 el que toca
+C 0x179B para los dos grupos de cifras
+C 0x179F la tinta siguiente: da la vuelta a las 16
+C 0x17A5 los caracteres 30 a 3F
+B 0x17AF ===== EL TITULO =====
+L 0x17AF monta_titulo Pantalla, colores, dibujos y musica
+C 0x17AF la pantalla, comprimida
+C 0x17BC 32 colores
+C 0x17C8 las bombillas del marco
+C 0x17D5 las letras grandes
+C 0x17E2 sonido 16
+C 0x17E8 sonido 17
+C 0x17EE sonido 18
+L 0x17F5 corren_bombillas Cada cuatro cuadros, un color de sitio: tres encendidas y una apagada
+C 0x17F8 uno de cada cuatro cuadros
+C 0x17FF la posicion
+C 0x1808 siete colores, y se copian cuatro desde el que toca
+C 0x1815 los caracteres 00 a 1F
+L 0x181F pinta_rotulo El rotulo de Activision con sus rayas de colores
+C 0x181F las rayas
+C 0x1822 los sprites 20 a 23
+C 0x182A siete caracteres
+C 0x182D fila 23, columna 13
+L 0x1837 pinta_copyright "Copr. 1983,1984", sin rayas
+C 0x1837 Y = E0
+C 0x1839 los sprites 20 a 23
+C 0x1842 siete caracteres
+C 0x1845 fila 23, columna 13
+B 0x1856 ===== VRAM, REGISTROS Y SONIDO =====
+L 0x1856 pon_registro Registro B del VDP con el valor C
+C 0x1856 0x1A16 los quiere al reves
+B 0x185C Leer de la VRAM: nadie llama a 0x185C, y 0x1A2B y 0x1A3A solo se usan desde aqui.
+L 0x185C lee_vram_sin_uso Copiaria BC bytes de la VRAM (DE) a la memoria (HL)
+L 0x1860 rellena_vram DE bytes de la VRAM desde HL con el valor A
+C 0x1860 BC = cuantos
+L 0x1865 escribe_psg Registro A del PSG con el valor E; en el 7 cuida los puertos de los mandos
+C 0x1867 los demas, tal cual
+C 0x186B quita los dos bits de los puertos
+C 0x186D el B de salida y el A de entrada, como los quiere el MSX
+L 0x1875 inicia_sonido Calla el PSG y para los cuatro canales
+C 0x1878 todo cerrado
+C 0x187A registro 7, el mezclador
+C 0x187F los cuatro canales
+C 0x1882 sus valores de partida
+L 0x188B suena Empieza el sonido B: la tabla dice donde estan sus notas y en que canal va
+C 0x188B la tabla
+C 0x188E cuenta desde uno
+C 0x1892 cuatro bytes por sonido
+C 0x1896 las notas
+C 0x189A el canal
+C 0x189E IX = el canal
+C 0x18A0 por donde empieza
+C 0x18A6 la primera nota, en el cuadro siguiente
+C 0x18AB en marcha; lo que sonara en ese canal se corta
+L 0x18B1 toca_sonido Un cuadro de los cuatro canales
+C 0x18B2 canales de tono
+C 0x18B5 canal A
+C 0x18BC canal B
+C 0x18C3 canal C
+C 0x18CA canal de ruido
+C 0x18CC marcado con FF
+C 0x18CF y sigue en la rutina de abajo
+L 0x18D3 toca_canal Lleva la nota en curso y, cuando acaba, lee la siguiente
+C 0x18D6 FF: parado
+C 0x18D8 un cuadro menos
+C 0x18DB la nota sigue
+C 0x18DC las notas
+C 0x18E4 10: fin
+C 0x18E9 bit 5: silencio
+C 0x18EE sus cuadros
+C 0x18F0 lo que dura
+C 0x18F9 cierra el canal
+C 0x18FC periodo, parte baja
+C 0x18FE parte alta y volumen
+C 0x1900 lo que dura
+C 0x190C el numero de canal
+C 0x190F su registro de periodo
+C 0x1911 con el ruido (canal 3) es el 6, su periodo
+C 0x1919 el volumen del ruido va por otro lado
+C 0x191C los cuatro bits altos del periodo
+C 0x1920 el canal
+C 0x1925 el registro siguiente
+C 0x192A los cuatro bits de arriba...
+C 0x192D ...al reves: en la ROM es cuanto se baja, no el volumen
+C 0x192E y a su sitio
+C 0x193A registro de volumen
+C 0x193F abre el canal
+L 0x1942 acaba_canal Marca el canal como parado y lo cierra
+C 0x1942 FF: parado
+L 0x1947 cierra_canal Cierra su bit del mezclador y baja el volumen
+C 0x1947 el bit del canal
+C 0x194B registro 7
+C 0x194D como esta ahora
+C 0x1950 a uno: cerrado
+C 0x1957 el canal
+C 0x195A el C no: lo comparte con el ruido
+C 0x195D volumen 0
+L 0x1965 abre_canal A cero su bit del mezclador
+C 0x1965 todos menos el suyo
+C 0x196A registro 7
+C 0x196C como esta ahora
+C 0x196F abierto
+L 0x1977 volumen_del_ruido El ruido sale por el canal C
+C 0x1978 la bajada
+C 0x197A al reves
+C 0x1984 registro 10: el volumen del C
+C 0x1989 y abre el ruido
+L 0x198C nada Un `ret`
+B 0x19B5 ===== MANDO Y TECLADO =====
+L 0x19B5 lee_mando Disparo en E002 y direccion en E003; cada lectura vale solo si se repite dos veces
+C 0x19B5 mando 1 y, si no, el teclado
+C 0x19BA lo de ahora
+C 0x19BB lo de la vez anterior
+C 0x19BE igual?
+C 0x19C2 no: a esperar a la siguiente
+C 0x19C7 suelto
+C 0x19CA pulsado: 40
+C 0x19CF lo mismo con la direccion
+C 0x19D8 igual que antes?
+C 0x19E0 de 0-8 a cuatro bits
+L 0x19E7 direccion_a_bits La direccion A (0 a 8), en los cuatro bits de E003
+C 0x19E8 una posicion por direccion
+L 0x19F9 calla_y_borra Volumen a cero y E000-E00B y E20B-E20E a cero
+C 0x19FD las lecturas del mando
+C 0x1A09 doce bytes
+L 0x1A13 estado_vdp Leer el estado apaga la peticion de interrupcion
+L 0x1A16 registro_vdp Registro C con el valor B, y copia en E210
+C 0x1A17 que nada se cuele entre los dos bytes
+C 0x1A18 el valor
+C 0x1A1B el numero, con el bit 7
+C 0x1A24 una copia por registro, que no lee nadie
+L 0x1A2B copia_de_vram BC bytes de la VRAM desde HL a DE
+C 0x1A2E dos cambios que se anulan: tiempo para el VDP
+C 0x1A30 un byte
+C 0x1A34 cuantos quedan
+L 0x1A3A direccion_de_lectura Prepara el VDP para leer desde HL
+C 0x1A3C primero la parte baja
+C 0x1A3F bit 6 a cero: leer
+L 0x1A45 copia_a_vram BC bytes de HL a la direccion DE de la VRAM
+C 0x1A45 HL = VRAM, DE = origen
+C 0x1A49 un byte
+C 0x1A4D cuantos quedan
+L 0x1A53 direccion_de_escritura Prepara el VDP para escribir desde HL
+C 0x1A54 que nada se cuele entre los dos bytes
+C 0x1A55 primero la parte baja
+C 0x1A5A bit 6 a uno: escribir
+L 0x1A60 rellena BC bytes de la VRAM desde HL con A
+C 0x1A64 el mismo valor
+C 0x1A68 cuantos quedan
+L 0x1A6F calla_psg Volumen 0 en los tres canales y solo los tonos abiertos
+C 0x1A73 los tres
+C 0x1A79 registro de volumen
+C 0x1A7B cero
+C 0x1A82 `push` y `pop` sin efecto, y una suma de DE a HL que no usa nadie
+C 0x1A8A tres canales
+C 0x1A8E registro 7
+C 0x1A90 tonos abiertos, ruidos cerrados
+L 0x1A9A escribe_psg_directo Registro A del PSG con el valor E
+C 0x1A9A que la interrupcion no cambie el registro elegido
+C 0x1A9B elige el registro
+C 0x1A9F y escribe
+L 0x1AA4 lee_puerto_mandos El registro 14
+C 0x1AA4 los mandos
+L 0x1AA6 lee_psg El registro A del PSG
+C 0x1AA8 su valor
+L 0x1AAB lee_direccion A: 0 el teclado, 1 el mando 1 y si no el teclado, 2 el mando 2
+C 0x1AAC 0
+C 0x1AAF 2
+C 0x1AB2 el mando 1
+C 0x1AB6 algo hay
+L 0x1AB9 direccion_de_mando
+C 0x1ABC tabla para los mandos
+C 0x1ABF cuatro bits
+C 0x1AC5 de 0 (centro) a 8, en el sentido del reloj desde arriba
+L 0x1AC7 direccion_de_cursores
+C 0x1AC7 fila 8 del teclado
+C 0x1ACA los cursores estan en los cuatro bits de arriba
+C 0x1ACE tabla para los cursores
+L 0x1AD3 elige_mando Lee el mando A (0 el primero)
+C 0x1AD4 registro 15: elige el mando
+C 0x1ADA solo A = 1 va por aqui: el segundo mando
+C 0x1AE2 el primero
+C 0x1AE8 los lee
+L 0x1AED fila_8 Cursores y espacio
+C 0x1AEE el puerto C del PPI
+C 0x1AF2 fila 8
+C 0x1AF6 un 0 por tecla pulsada
+L 0x1B1A lee_disparo A: 0 el espacio, 1 el mando 1 y si no el espacio, 2 el mando 2
+C 0x1B1B 0
+C 0x1B20 2, que nadie pide
+C 0x1B23 el mando 1
+C 0x1B27 pulsado
+L 0x1B2A disparo_de_mando
+C 0x1B2D pulsado = 0; se le da la vuelta
+C 0x1B2E los dos botones
+C 0x1B32 FF: pulsado
+L 0x1B35 espacio
+C 0x1B38 bit 0
+C 0x1B3A con 0 (pulsada) hay acarreo
+C 0x1B3C FF o 0
+L 0x1B3E teclas_de_control STOP reinicia; ESC para el juego
+C 0x1B40 fila 7
+C 0x1B48 bit 4: STOP
+C 0x1B4D estaba saliendo de una pausa?
+C 0x1B53 fila 7
+C 0x1B5D bit 2: ESC
+C 0x1B60 todo cerrado
+C 0x1B62 registro 7: silencio
+C 0x1B67 espera a que se suelte ESC
+C 0x1B75 y a que se vuelva a pulsar
+C 0x1B83 FF: aun esta pulsada
+C 0x1B89 hasta que se suelte no vuelve a contar
+C 0x1B96 ya se puede parar otra vez
+L 0x1B9B reinicia STOP: como encender el ordenador
+C 0x1B9B apaga la pantalla y la interrupcion
+C 0x1BA2 todo cerrado
+C 0x1BA9 espera a que se suelte
+C 0x1BAF y vuelta a empezar, titulo incluido
+L 0x1BB2 tecla_return Distinto de cero si esta pulsada
+C 0x1BB4 fila 7
+C 0x1BBC bit 7: RETURN
+C 0x1BC0 suelta
+C 0x1BC2 pulsada: FF
+B 0x1BC4 ===== DESCOMPRIMIR A LA VRAM =====
+B 0x1BC4 00-3F: ese numero de bytes tal cual. 40-7F: el byte siguiente repetido (6 bits de abajo). 80-9F: ceros.
+B 0x1BC4 A0-BF: bytes a FF (5 bits de abajo).
+L 0x1BC4 descomprime HL bytes comprimidos que empiezan en DE, a la VRAM desde IX
+C 0x1BC4 DE = el final
+C 0x1BC6 la orden
+C 0x1BC7 bit 7: ceros o FF
+C 0x1BCB bit 6: repetido
+C 0x1BCF tantos bytes tal cual
+C 0x1BD8 DE = destino
+C 0x1BDB los copia
+C 0x1BE3 detras de ellos
+C 0x1BE4 avanza el destino
+C 0x1BE8 cuantas veces
+C 0x1BEC que byte
+C 0x1BEF bit 5: FF
+C 0x1BF1 si no, ceros
+C 0x1BF6 el 0
+C 0x1BF9 cuantos
+C 0x1BFC el FF
+C 0x1C05 DE = cuantos
+C 0x1C07 HL = destino
+C 0x1C0A lo repite
+C 0x1C12 avanza el destino
+C 0x1C14 la orden siguiente
+C 0x1C17 se ha llegado al final?
+P 0x0073 0x0166 0x00C0 0x00EF 0x0080 0x010A 0x188B 0x09DB 0x0960 0x0971 0x094C 0x0AD1 0x0A00 0x0A0D 0x0A1C 0x0A26 0x0A3A 0x181F 0x0A45 0x0A54 0x0A75 0x0A61 0x0A82 0x0B77 0x10B5 0x0BBA 0x0CFD 0x0D2D 0x104C 0x13B8 0x1402 0x150B 0x17B3 0x17C2 0x17CC 0x17D9 0x1808 0x1830 0x1848 0x1882 0x19EA 0x1ABC 0x1ACE
+C 0x007D tambien pone a cero lo leido del mando
+C 0x00C6 un solo byte
+C 0x00D8 la tabla de colores
+C 0x00E3 la tabla de nombres
+C 0x0130 dos bytes iguales
+C 0x017F FF es que no hay nadie jugando
+C 0x0192 hasta 10 sigue
+C 0x0199 1, 2, 3, 4
+C 0x01C4 las pares, a otra cosa
+C 0x01D7 otro cuadro en la misma pantalla
+C 0x01D9 a pintar la nueva
+C 0x01F8 a partir de aqui corre todo
+C 0x020D cuenta de 256 vueltas
+C 0x0221 el objeto del ascensor
+C 0x0249 los impares, nada
+C 0x0261 uno de cada cuatro cuadros
+C 0x0274 la campanilla, solo en ese cuadro
+C 0x0292 estado nuevo
+C 0x02A4 Kelly
+C 0x02AC si no va, nada mas
+C 0x02D1 estado nuevo
+C 0x02DC fotograma 0
+C 0x02ED Kelly
+C 0x02F5 si no va, nada mas
+C 0x0311 sentido de antes
+C 0x0319 una planta mas
+C 0x031C una menos
+C 0x0320 Kelly
+C 0x0328 el ascensor se va vacio
+C 0x0329 la planta nueva
+C 0x032F con el sentido
+C 0x0338 su Y, aunque no se le ve
+C 0x08D6 da vueltas aqui lo que sobra del cuadro
+C 0x0937 1: viajando, no hay puerta que pintar
+C 0x093B el objeto del ascensor
+C 0x0948 la 4
+C 0x0956 y otro para la parte baja
+C 0x0963 los sprites 28 y 29
+C 0x0974 solo el 28
+C 0x0980 la de Kelly y la del ladron
+C 0x0984 es la misma
+C 0x098C la 0 y la 7 son las que tienen escalera
+C 0x0995 Kelly
+C 0x099E va al contrario: no se toca al ladron
+C 0x099F el ladron
+C 0x09BC la planta de Kelly mas una
+C 0x09C1 no: se queda donde estaba
+C 0x09CA en las pares la escalera esta a la izquierda
+C 0x09CE le saca bastante
+C 0x0A03 lo que ocupa comprimido
+C 0x0A10 lo que ocupa comprimido
+C 0x0A19 la tabla de colores
+C 0x0A29 lo que ocupa comprimido
+C 0x0A31 256 bytes: tapa tambien lo que hay detras de los 32 sprites
+C 0x0A40 cuatro sprites
+C 0x0A4B tres sprites
+C 0x0AB0 en su sitio de la RAM
+C 0x0AB8 estado 3
+C 0x0AC7 0x01E4 la va descontando
+C 0x0AD6 aqui habia un `ld hl,`
+C 0x0ADC sigue siendo el programa?
+C 0x0AFC FF: la lleva el juego
+C 0x0B12 el nivel no cambia: lo cambia 0x11D2
+C 0x0B18 numero de demostracion
+C 0x0B1D nivel de la demostracion
+C 0x0B28 aun no
+C 0x0B4B casilla +8 de Kelly
+C 0x0B65 casilla +8 del ladron
+C 0x0B7D 4 plantas por 8 pantallas
+C 0x0B82 la fila de la planta baja
+C 0x0B92 otro numero
+C 0x0B96 otro numero
+C 0x0BAC ocho pantallas por fila
+C 0x0BB3 16 niveles distintos
+C 0x0BC8 la estrena
+C 0x0BCB la semilla
+C 0x0BDA el numero nuevo
+C 0x0BE6 por donde va en el plano
+C 0x0BFA la que sube a la izquierda
+C 0x0BFE la que sube a la derecha
+C 0x0C08 no: el estorbo de siempre
+C 0x0C12 no: el estorbo de siempre
+C 0x0C1C no: el estorbo de siempre
+C 0x0C33 la plantilla
+C 0x0C40 el primero de los estorbos es el sprite 5
+C 0x0C45 y cada hueco, uno mas
+C 0x0C56 mas lo que diga su plantilla
+C 0x0C5F fuera el bit 7
+C 0x0C74 del 6 en adelante
+C 0x0C7A mira a la derecha: como viene en la plantilla
+C 0x0C84 la X...
+C 0x0C89 ...cambiada de signo
+C 0x0CA0 los tres huecos
+C 0x0CA9 la fila de arriba, misma columna
+C 0x0CBA 20
+C 0x0CBE el objeto de Kelly
+C 0x0CC7 bit 7: a su aire
+C 0x0CCC en D se va montando el estado nuevo
+C 0x0CD2 no: otra cosa
+C 0x0CE7 baja a la linea del suelo
+C 0x0CEE si, no hay nada que hacer
+C 0x0CF5 y deja de andar
+C 0x0D00 casillas +2 y +3 de Kelly
+C 0x0D08 su Y
+C 0x0D1D no: de pie
+C 0x0D22 y sin andar
+C 0x0D30 casillas +2 y +3
+C 0x0D42 sigue dentro
+C 0x0D48 no: andar o saltar
+C 0x0D54 no hay ascensor
+C 0x0D5B cerrado
+C 0x0D67 no llega a la puerta
+C 0x0D78 andar y saltar quedan fuera
+C 0x0D80 su Y
+C 0x0D94 cualquiera de los dos
+C 0x0DA1 si, hasta que no se suelte no vale
+C 0x0DAC listo para el salto siguiente
+C 0x0DB3 todo igual: sigue el movimiento en curso
+C 0x0DDE mira hacia el mismo lado
+C 0x0DF5 el estado
+C 0x0E07 nada que hacer
+C 0x0E11 en el aire ya no
+C 0x0E19 sigue igual
+C 0x0E1B cambia de direccion en pleno salto
+C 0x0E27 le toca
+C 0x0E36 el estado, con el lado cambiado
+C 0x0E40 ya iba bien
+C 0x0E42 da la vuelta
+C 0x0E59 no: sigue
+C 0x0E60 fuera saltar, escalera y bit 7
+C 0x0E6C la X
+C 0x0E7A la pantalla
+C 0x0E8E va hacia dentro
+C 0x0EA7 va hacia dentro
+C 0x0EB2 no
+C 0x0EC4 tampoco: sin andar
+C 0x0ED8 en demostracion, en silencio
+C 0x0EDE repetido, sin efecto
+C 0x0EF4 el objeto del ladron
+C 0x0F0D paso de la escalera, que nunca se da
+C 0x0F40 la planta del ladron
+C 0x0F47 la de Kelly
+C 0x0F4E distinta
+C 0x0F58 distinta pantalla: quien esta mas a la izquierda
+C 0x0F5D la X de los dos
+C 0x0F60 acarreo: Kelly esta a su izquierda
+C 0x0F6A sin acarreo, a la izquierda
+C 0x0F72 estado
+C 0x0F78 dos puntos por paso
+C 0x0F7C la X
+C 0x0F8A en medio: nada
+C 0x0F99 la que se ve
+C 0x0FA4 va hacia dentro
+C 0x0FAD una mas
+C 0x0FAE entra por la izquierda
+C 0x0FC2 movimiento sin andar: ninguno
+C 0x0FC9 de esta llamada no se vuelve: acaba en 0x016F
+C 0x0FD6 32 puntos mas abajo
+C 0x0FDB su Y
+C 0x0FF1 va hacia dentro
+C 0x0FFA entra por la derecha
+C 0x1008 32 puntos mas abajo
+C 0x100D 32 puntos mas arriba
+C 0x1012 su Y
+C 0x1046 fuera el bit de los sprites
+C 0x1054 la direccion, en DE
+C 0x1063 los tres
+C 0x106E la siguiente
+C 0x1092 no
+C 0x109B no
+C 0x10AB tres veces por dos
+C 0x10BE en el plano de esta partida
+C 0x10C2 el botin no se nota en el tiempo, solo en los puntos
+C 0x10DA no: en este cuadro no
+C 0x10DF pero pegar, pega siempre
+C 0x10E5 no toca cambiar
+C 0x10F4 movimiento nuevo
+C 0x1115 no
+C 0x1120 lo mira 0x11E7: el tiempo se puede acabar mientras se cobra
+C 0x1128 cobrado
+C 0x1145 no
+C 0x115C la misma: no ha subido
+C 0x1162 el movimiento
+C 0x1177 las otras tres, quieta
+C 0x1183 el tipo del primero
+C 0x11A2 el segundo
+C 0x11A5 el tercero
+C 0x11B0 en silencio
+C 0x11C9 solo la musica: nadie se mueve
+C 0x11D9 se queda en 100
+C 0x11DE se queda en 200
+C 0x11EC no: vida perdida por otra cosa
+C 0x11F3 cobro acabado
+C 0x11FD entonces es el final bueno
+C 0x122D solo la musica
+C 0x1240 una menos
+C 0x124E en E17B
+C 0x1253 se ve la ultima pantalla
+C 0x1268 da 1.800 vueltas
+C 0x1270 el estado de Kelly
+C 0x1279 no va dentro
+C 0x127D escondido
+C 0x128A su Y
+C 0x129A su Y
+C 0x129D el ladron no lleva correccion
+C 0x12AC 5 puntos
+C 0x12BD cinco cuartos...
+C 0x12D5 por 16...
+C 0x12DE cabe
+C 0x12E0 el tope
+C 0x12E8 no
+C 0x12F0 si, no hay que volver a ponerlo
+C 0x12FA la X de Kelly
+C 0x1323 menos la Y de Kelly
+C 0x1330 no la pisa
+C 0x1341 lo deja entre -3 y 0
+C 0x1345 positivo: el resto sin mas
+C 0x134C altura redondeada
+C 0x135A en la rampa, tres mas arriba
+C 0x1372 su X
+C 0x137D el estado
+C 0x1380 fotograma 0
+C 0x138C sin moverse
+C 0x139A su X
+C 0x13A2 su Y
+C 0x13AC quedan
+C 0x13B2 el numero de movimiento
+C 0x13BD la direccion, en DE
+C 0x13C8 nada
+C 0x13D3 hasta el que toca
+C 0x13E7 el que se acaba de pintar
+C 0x13ED apuntado
+C 0x13FA la casilla 0
+C 0x1407 la direccion, en DE
+C 0x140F esta es
+C 0x1415 un fotograma mas alla
+C 0x141A la forma
+C 0x1436 donde escribe
+C 0x144F X del sprite
+C 0x1460 Y del sprite
+C 0x1464 dibujo del sprite
+C 0x146A color del sprite
+C 0x147C el dibujo siguiente
+C 0x1484 al sprite siguiente
+C 0x148B todas las piezas
+C 0x1493 pelota
+C 0x1497 carrito
+C 0x14A5 se sale por la derecha
+C 0x14AD se sale por la izquierda
+C 0x14B6 la forma
+C 0x14C4 la guarda
+C 0x14D6 el caracter
+C 0x14E3 directo a la VRAM, sin copia en RAM
+C 0x14E7 el siguiente
+C 0x14EA todas las piezas
+C 0x14EF la Y
+C 0x14F9 la X
+C 0x1510 la direccion de la plantilla
+C 0x1528 no hay choque
+C 0x152D contra la Y del otro
+C 0x1535 y al reves
+C 0x1545 contra la X del otro
+C 0x1555 y al reves
+C 0x156E en E
+C 0x1572 en C
+C 0x1574 la forma
+C 0x158C un byte de paso
+C 0x15A3 todas las piezas
+C 0x15B7 3 menos la planta
+C 0x15BC entre dos, con lo que cae a E
+C 0x15CA el caracter de fondo
+C 0x15D8 las tres
+C 0x15DF las dos filas
+C 0x15E2 el tiempo
+C 0x15E7 queda poco
+C 0x15F0 otra vez seis
+C 0x15FC los cuatro bits altos
+C 0x1604 su caracter
+C 0x1608 los cuatro bits bajos
+C 0x160E todos los bytes
+C 0x1619 ya hay cifra: los demas ceros se ven
+C 0x161A en blanco
+C 0x1629 ajuste decimal
+C 0x1630 deja de parpadear
+C 0x163F sin puntos ni campanilla
+C 0x1661 suma y ajusta
+C 0x1666 suma con lo que lleva
+C 0x1677 solo el acarreo
+C 0x167E lo miran 0x11F9 y 0x1778
+C 0x1687 los tres bytes a 99
+C 0x1693 apartado
+C 0x16AC no
+C 0x16B5 faltan
+C 0x16CB en E1A8
+C 0x16DE en E1A9
+C 0x16FA un cuadro menos
+C 0x1710 el tiempo
+C 0x171E nada: no se toca la VRAM
+C 0x1725 el caracter 5F, vacio
+C 0x1736 borra los que hubiera
+C 0x1743 el caracter 3F, el sombrero
+C 0x174B cuantos
+C 0x175C dos cifras
+C 0x1764 dos caracteres
+C 0x1775 seis cifras
+C 0x1783 seis caracteres
+C 0x17A1 preparado para la proxima
+C 0x17A2 dos bytes
+C 0x17B6 lo que ocupa comprimida
+C 0x17CF lo que ocupan comprimidas
+C 0x17DC lo que ocupan comprimidas
+C 0x17FE los otros tres, nada
+C 0x1803 cuatro posiciones
+C 0x1812 cuatro grupos de ocho caracteres
+C 0x183E escondidos
+C 0x186F el valor corregido
+C 0x1885 40 bytes
+C 0x191F los cuatro de arriba del periodo
+C 0x193C volumen
+C 0x195C el C se queda como esta
+C 0x1986 volumen del ruido
+C 0x19BF dos lecturas seguidas iguales
+C 0x19CC en su sitio
+C 0x19DC para comparar la proxima vez
+C 0x19E3 en su sitio
+C 0x1A13 el valor no se usa
+C 0x1A80 vuelve al numero de canal
+C 0x1AB7 si no, el teclado
+C 0x1ADC bits del segundo mando
+C 0x1AE4 los disparos, como entradas
+C 0x1B28 si no, el espacio
+C 0x1B4A STOP
+C 0x1B51 si, a ver si ya se ha soltado
+C 0x1B5F ESC sin pulsar
+C 0x1B73 sigue pulsada
+C 0x1B81 sigue parado
+C 0x1BBE pulsada
+C 0x1BE6 a mirar si se ha acabado
+C 0x1C1A sigue
+D 0x0000 0x0010 cabecera "AB", la direccion de INIT (0x0010) y ceros
+F 0x0000 2,w1,12
+D 0x0013 0x0038 relleno_0013 37 ceros
+D 0x003B 0x0066 relleno_003b 43 ceros
+D 0x015D 0x015E t_sin_sprites 0xD0: el final de la tabla de sprites
+D 0x033D 0x03F5 t_plantillas Como nace cada objeto: tipo, estado, forma (2), X, Y, postura y movimiento
+F 0x033D 8
+D 0x03F5 0x0425 t_dir_plantillas Las 24 plantillas, por numero; la 13 y la 15 son la misma
+F 0x03F5 w8
+D 0x0425 0x0431 f_kelly Tres sprites; 6 de medio ancho y 8 de medio alto; uniforme, cara y gorra, cada uno con dx, dy y color
+F 0x0425 3
+D 0x0431 0x043D f_kelly_agachado Los mismos tres mas abajo; medio ancho 3
+F 0x0431 3
+D 0x043D 0x044C f_ladron Cuatro sprites: cara, antifaz y las rayas negras y blancas del traje
+F 0x043D 3
+D 0x044C 0x0452 f_bolsa Un sprite amarillo
+F 0x044C 3
+D 0x0452 0x0458 f_maletin Un sprite azul
+F 0x0452 3
+D 0x0458 0x045E f_pelota Un sprite rojo
+F 0x0458 3
+D 0x045E 0x0464 f_carrito Un sprite blanco
+F 0x045E 3
+D 0x0464 0x046A f_avioneta Un sprite negro; mide 1 de medio ancho y 4 de medio alto
+F 0x0464 3
+D 0x046A 0x0485 f_escalera_der Los 12 peldanos de la que sube a la derecha, contados desde la casilla de su pie
+F 0x046A 3,w12
+D 0x0485 0x04A0 f_escalera_izq Y los de la que sube a la izquierda
+F 0x0485 3,w12
+D 0x04A0 0x04AB f_radio Cuatro caracteres, 2x2
+F 0x04A0 3,w4
+D 0x04AB 0x04BA f_ascensor Seis caracteres, 2x3
+F 0x04AB 3,w6
+D 0x04BA 0x04BB m_quieto Ningun paso
+D 0x04BB 0x04BE m_izq_2 Dos puntos por cuadro: Kelly, el ladron, el carrito y la avioneta lentos
+F 0x04BB 1,2
+D 0x04BE 0x04C1 m_der_2 Lo mismo hacia la derecha
+F 0x04BE 1,2
+D 0x04C1 0x04C4 m_izq_4 Cuatro puntos por cuadro
+F 0x04C1 1,2
+D 0x04C4 0x04C7 m_der_4 Cuatro puntos, a la derecha
+F 0x04C4 1,2
+D 0x04C7 0x04CA m_izq_6 Seis puntos por cuadro
+F 0x04C7 1,2
+D 0x04CA 0x04CD m_der_6 Seis puntos, a la derecha
+F 0x04CA 1,2
+D 0x04CD 0x04D0 m_izq_8 Ocho puntos por cuadro
+F 0x04CD 1,2
+D 0x04D0 0x04D3 m_der_8 Ocho puntos, a la derecha
+F 0x04D0 1,2
+D 0x04D3 0x0510 m_salto_quieto 30 pasos (dx, dy): sube y baja en el sitio
+F 0x04D3 1,10
+D 0x0510 0x054D m_salto_izq El mismo salto avanzando dos por cuadro
+F 0x0510 1,10
+D 0x054D 0x058A m_salto_der El mismo, a la derecha
+F 0x054D 1,10
+D 0x058A 0x05CF m_sube_der 34 pasos de la escalera: 32 puntos de alto y 68 de largo
+F 0x058A 1,10
+D 0x05CF 0x0614 m_sube_izq Los de la que sube a la izquierda
+F 0x05CF 1,10
+D 0x0614 0x0619 m_pelota_a1_izq Pelota de los niveles bajos, subiendo deprisa: uno de alto cada dos cuadros
+F 0x0614 1,4
+D 0x0619 0x0626 m_pelota_a2_izq Subiendo despacio: uno cada seis
+F 0x0619 1,12
+D 0x0626 0x0633 m_pelota_a3_izq Bajando despacio
+F 0x0626 1,12
+D 0x0633 0x0638 m_pelota_a4_izq Bajando deprisa
+F 0x0633 1,4
+D 0x0638 0x063D m_pelota_a1_der Los mismos cuatro hacia la derecha
+F 0x0638 1,4
+D 0x063D 0x064A m_pelota_a2_der Subiendo despacio
+F 0x063D 1,12
+D 0x064A 0x0657 m_pelota_a3_der Bajando despacio
+F 0x064A 1,12
+D 0x0657 0x065C m_pelota_a4_der Bajando deprisa
+F 0x0657 1,4
+D 0x065C 0x065F m_pelota_b1_izq Pelota de los niveles altos, subiendo deprisa: uno por cuadro
+F 0x065C 1,2
+D 0x065F 0x0668 m_pelota_b2_izq Subiendo despacio: uno cada cuatro
+F 0x065F 1,8
+D 0x0668 0x0671 m_pelota_b3_izq Bajando despacio
+F 0x0668 1,8
+D 0x0671 0x0674 m_pelota_b4_izq Bajando deprisa
+F 0x0671 1,2
+D 0x0674 0x0677 m_pelota_b1_der Los mismos cuatro hacia la derecha
+F 0x0674 1,2
+D 0x0677 0x0680 m_pelota_b2_der Subiendo despacio
+F 0x0677 1,8
+D 0x0680 0x0689 m_pelota_b3_der Bajando despacio
+F 0x0680 1,8
+D 0x0689 0x068C m_pelota_b4_der Bajando deprisa
+F 0x0689 1,2
+D 0x068C 0x06CC t_movimientos Los 32 movimientos: 0-7 Kelly y el ladron, 8 y 9 la escalera, 10-15 carrito y avioneta, 16-31 pelotas
+F 0x068C w8
+D 0x06CC 0x0712 a_kelly Posturas: 0 de pie, 2 andando (16 fotogramas de tres dibujos), 4 y 6 saltando, 10 agachado
+F 0x06CC 5,2,12,12,12,12,5,5,5
+D 0x0712 0x0756 a_ladron 2 hacia la izquierda y 3 hacia la derecha, 8 fotogramas de 4 dibujos cada una
+F 0x0712 2,16,16
+D 0x0756 0x0759 a_maletin El dibujo EC
+D 0x0759 0x075C a_bolsa El dibujo F0
+D 0x075C 0x0762 a_pelota Las dos posturas son la misma pelota
+F 0x075C 3
+D 0x0762 0x0768 a_carrito Un dibujo para cada lado
+F 0x0762 3
+D 0x0768 0x077C a_radio Dos fotogramas; la postura 1 es la de la azotea, con los caracteres morados
+F 0x0768 2,4,4,2,4,4
+D 0x077C 0x0784 a_avioneta Dos fotogramas por lado: la helice
+F 0x077C 4
+D 0x0784 0x07B6 a_escalera_izq Cuatro fotogramas de 12 peldanos
+F 0x0784 2,12
+D 0x07B6 0x07E8 a_escalera_der Cuatro fotogramas de 12 peldanos
+F 0x07B6 2,12
+D 0x07E8 0x0810 a_ascensor Postura 0 abriendose y 1 cerrandose: tres fotogramas de seis caracteres
+F 0x07E8 2,6,6,6,2,6
+D 0x0810 0x0826 t_fotogramas Los fotogramas de cada tipo, del 0 al 10
+F 0x0810 w11
+D 0x0826 0x0846 t_pantallas Donde esta y cuanto ocupa comprimida cada una de las 8 pantallas; la 5 es la 1 y la 6 es la 2
+F 0x0826 w2
+D 0x0846 0x0866 t_plano Que clase de cosa hay en cada pantalla, de la planta baja a la azotea: 1-4 estorbos, 7 y 8 escaleras
+F 0x0846 8
+D 0x0866 0x0876 t_niveles La plantilla que estrena cada nivel, del 1 al 16; cambia por turno las clases 1, 2, 3 y 4
+F 0x0866 4
+D 0x0876 0x0882 t_radar Tres sprites sin colocar: dibujo E0 negro, E0 blanco y E4 magenta
+F 0x0876 4
+D 0x0882 0x088D iniciales "JRA,PCK,JGH": tres grupos de iniciales que no lee ninguna instruccion
+D 0x088D 0x089D t_rayas Las cuatro rayas de color del rotulo de Activision: Y, X, dibujo y color
+F 0x088D 4
+D 0x089D 0x08A5 t_suelo_0 Los dos sprites que completan el suelo junto a las escaleras de la pantalla 0
+F 0x089D 4
+D 0x08A5 0x08A9 t_suelo_7 Y el de la pantalla 7
+D 0x08A9 0x08B0 t_rotulo Los siete caracteres del rotulo de Activision
+D 0x08B0 0x08B7 t_copyright Los siete de "Copr. 1983,1984"
+D 0x08B7 0x08B9 n_ram Cuanta RAM se borra: 0x0193
+F 0x08B7 w1
+D 0x09F3 0x09F5 marca_de_copia "JA": 0x094C mira el primer byte; si es cero, es que el programa esta en RAM
+D 0x107A 0x108A t_estorbos La rutina de cada tipo, del 2 al 9
+F 0x107A w8
+D 0x184F 0x1856 t_bombillas Tres encendidas y una apagada, y las tres siguientes para poder empezar en cualquiera
+D 0x198D 0x19B5 t_canales Como empiezan los cuatro canales: parado, y al final su numero y su bit del mezclador
+F 0x198D 10
+D 0x19F0 0x19F9 t_direcciones Los cuatro bits de cada una de las nueve direcciones
+F 0x19F0 9
+D 0x1AFA 0x1B0A t_mando Los bits del mando, a direccion de 0 a 8
+D 0x1B0A 0x1B1A t_cursores Lo mismo para los cursores
+D 0x1C1D 0x1C1E previo_1c1d Un 2 delante de los datos comprimidos, que nadie lee
+D 0x1C1E 0x1F56 z_sprites Comprimido: los dibujos de sprite 60 a FF, los mismos en los dos juegos
+D 0x1F56 0x1F57 previo_1f56 Otro byte que nadie lee
+D 0x1F57 0x20C8 z_kelly_izq Comprimido: Kelly mirando a la izquierda, dibujos 00 a 5B
+D 0x20C8 0x20C9 previo_20c8 Otro byte que nadie lee
+D 0x20C9 0x223C z_kelly_der Comprimido: Kelly mirando a la derecha
+D 0x223C 0x225C t_colores Un color por cada ocho caracteres
+F 0x223C 8
+D 0x225C 0x225D previo_225c Otro byte que nadie lee
+D 0x225D 0x2268 z_marcador Comprimido: las dos filas del marcador, vacias
+D 0x2268 0x236A z_pantalla_7 Comprimido: la pantalla 7
+D 0x236A 0x239A z_pie Comprimido: el resto de la pantalla, con el plano del radar y el pie
+D 0x239A 0x248F z_pantalla_2_6 Comprimido: las pantallas 2 y 6
+D 0x248F 0x259B z_pantalla_1_5 Comprimido: las pantallas 1 y 5
+D 0x259B 0x26BD z_pantalla_4 Comprimido: la pantalla 4
+D 0x26BD 0x2806 z_pantalla_3 Comprimido: la pantalla 3, la del ascensor
+D 0x2806 0x2920 z_pantalla_0 Comprimido: la pantalla 0, la de las dos escaleras
+D 0x2920 0x2921 previo_2920 Otro byte que nadie lee
+D 0x2921 0x2972 z_caracteres_1 Comprimido: los caracteres 00 a 2A del juego
+D 0x2972 0x2973 previo_2972 Otro byte que nadie lee
+D 0x2973 0x2C3F z_caracteres_2 Comprimido: los caracteres 3F a F9; del 2B al 3E quedan los del abecedario, con las cifras
+D 0x2C3F 0x2C40 previo_2c3f Otro byte que nadie lee, aqui un 0x10
+D 0x2C40 0x2C60 z_bombillas Comprimido: las bombillas del titulo
+D 0x2C60 0x2C61 previo_2c60 Otro byte que nadie lee
+D 0x2C61 0x2D95 z_letras Comprimido: las letras grandes del titulo
+D 0x2D95 0x2ED8 z_titulo Comprimido: la pantalla del titulo
+D 0x2ED8 0x2EF8 t_colores_titulo Los 32 colores del titulo
+F 0x2ED8 8
+D 0x2EF8 0x30C8 g_abecedario Los caracteres 20 a 59 (del espacio a la Y), ocho bytes cada uno
+F 0x2EF8 8
+D 0x30C8 0x30D0 g_zeta La Z: 0x00E9 copia hasta la Y y ningun texto la usa
+D 0x30D0 0x3118 t_sonidos Los 18 sonidos: donde estan sus notas y en que canal suenan
+F 0x30D0 w2
+D 0x3118 0x311D s_paso_1 Sonidos 1 y 2: un pie. El 1 no lo pide nadie
+D 0x311D 0x3122 s_paso_2 Sonido 3: el otro pie
+D 0x3122 0x3133 s_botin_a Sonido 4: al coger un maletin o una bolsa
+F 0x3122 4
+D 0x3133 0x3145 s_botin_b Sonido 5: suena a la vez
+F 0x3133 1,4
+D 0x3145 0x3176 s_golpe Sonido 6: el golpe
+F 0x3145 4
+D 0x3176 0x319C s_vida_a Sonido 7: se pierde una vida, primera voz
+F 0x3176 4
+D 0x319C 0x31B0 s_vida_b Sonido 8: segunda voz
+F 0x319C 4
+D 0x31B0 0x321A s_vida_c Sonido 9: tercera voz
+F 0x31B0 4
+D 0x321A 0x323F s_titulo_a Sonido 16: la musica del titulo; al acabar sigue en la de atrapar al ladron
+F 0x321A 4
+D 0x323F 0x32DD s_atrapado_a Sonido 10: ladron atrapado, primera voz, y el final de la del titulo
+F 0x323F 4
+D 0x32DD 0x32F0 s_titulo_b Sonido 17: segunda voz del titulo, que sigue en la de abajo
+F 0x32DD 4
+D 0x32F0 0x330E s_atrapado_b Sonido 11: segunda voz
+F 0x32F0 4
+D 0x330E 0x3327 s_titulo_c Sonido 18: tercera voz del titulo, que sigue en la de abajo
+F 0x330E 4
+D 0x3327 0x3344 s_atrapado_c Sonido 12: tercera voz
+F 0x3327 4
+D 0x3344 0x3365 s_salto Sonido 13: el salto
+F 0x3344 4
+D 0x3365 0x3366 s_vacio Sonido 14: solo el fin; no lo pide nadie
+D 0x3366 0x336C s_campana Sonido 15: la campanilla del ascensor y la cuenta del tiempo que sobra
+F 0x3366 1,4
+D 0x336C 0x4000 libre_336c 3.220 bytes a FF
+D 0x4000 0x8000 espejo Los mismos 16 KB otra vez: el volcado mide 32

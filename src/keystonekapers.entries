@@ -1,0 +1,17 @@
+# Puntos de entrada que el trazado NO puede deducir solo.
+0x0010   # INIT: la palabra 0x0002 de la cabecera
+0x0038   # la interrupcion del Z80 (IM 1)
+0x0066   # la NMI: `retn`
+
+# tabla 0x107A: lo que hace cada objeto; la lee 0x104C con el tipo (2 a 9) menos 2 y salta en 0x1058
+0x10E1   # tipo 2
+0x10D4   # tipo 3
+0x10FB   # tipo 4
+0x1131   # tipo 5
+0x108A   # tipos 6 y 7
+0x114B   # tipos 8 y 9
+
+# codigo al que no lleva ninguna llamada, salto, tabla ni palabra de 16 bits de los 16 KB
+0x020A   # `jr 020d` detras del `ret` de 0x0209
+0x0D16   # `jr 0d3e` detras del `ret` de 0x0D15
+0x185C   # leer de la VRAM: `ex de,hl` y `jp 1a2b`
